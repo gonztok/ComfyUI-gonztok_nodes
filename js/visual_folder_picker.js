@@ -26,6 +26,13 @@ if (!document.getElementById(styleId)) {
             .vfp-item.up-dir::before { content:"⤴️"; }
             .vfp-item img { display: none !important; }
             .vfp-item:last-child { border-bottom: none; }
+            /* Nodes 2.0 stretches the container to its row: let the open grid fill it. */
+            .vfp-fill .vfp-collapse.open{flex:1 1 0;min-height:0;max-height:none;display:flex;flex-direction:column}
+            .vfp-fill .vfp-collapse.open > .vfp-grid{flex:1 1 0;min-height:0;max-height:none}
+            /* Natural height measurement for getHeight(): no stretch, grid capped as usual. */
+            .vfp-container.vfp-measuring{flex:none !important;height:auto !important}
+            .vfp-measuring .vfp-collapse.open{flex-basis:auto !important}
+            .vfp-measuring .vfp-grid{flex:none !important;max-height:300px !important}
         `,
         parent: document.head,
     });
@@ -100,10 +107,22 @@ app.registerExtension({
             signal: scrollController.signal 
         });
 
+        // Natural height of the container. Nodes 2.0 mounts DOM widgets in a "flex flex-col *:flex-1"
+        // host that stretches the container to its row, so container.scrollHeight would return the
+        // stretched height: getHeight() would then add 12px on every fit() and the node would grow forever.
+        // Measure with the stretch turned off; in Nodes 2.0 (inside [data-node-id]) let the grid fill the extra space.
+        const contentHeight = () => {
+            container.classList.toggle("vfp-fill", !!container.closest("[data-node-id]"));
+            container.classList.add("vfp-measuring");
+            const h = container.scrollHeight;
+            container.classList.remove("vfp-measuring");
+            return h;
+        };
+
         domWidget = node.addDOMWidget("folder_picker_ui", "div", container, {
             getValue: () => uiStateValue,
             setValue: (v) => { uiStateValue = v; },
-            getHeight: () => container.scrollHeight + 12,
+            getHeight: () => contentHeight() + 12,
         });
 
         node.loadFolders = async () => {

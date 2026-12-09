@@ -27,6 +27,13 @@ app.registerExtension({
                 .vip-btn:hover{background:#252525;color:#00b4ff}
                 .vip-btn.active{color:#00b4ff;background:#1e2a30}
                 .vip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;padding:12px;min-height:150px;max-height:300px;overflow-y:auto;background:#0f0f0f;align-content:start;position:relative}
+                /* Nodes 2.0 stretches the container to its row: let the open grid fill it. */
+                .vip-fill .vip-collapse.open{flex:1 1 0;min-height:0;max-height:none;display:flex;flex-direction:column}
+                .vip-fill .vip-collapse.open > .vip-grid{flex:1 1 0;min-height:0;max-height:none;grid-auto-rows:max-content}
+                /* Natural height measurement for getHeight(): no stretch, grid capped as usual. */
+                .vip-container.vip-measuring{flex:none !important;height:auto !important}
+                .vip-measuring .vip-collapse.open{flex-basis:auto !important}
+                .vip-measuring .vip-grid{flex:none !important;max-height:300px !important}
                 .vip-grid::-webkit-scrollbar{width:12px}
                 .vip-grid::-webkit-scrollbar-thumb{background:#00b4ff;border-radius:6px;border:3px solid #0f0f0f}
                 .vip-item{position:relative;width:100%;aspect-ratio:1/1;background:#1a1a1a;cursor:pointer;border:2px solid transparent;border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-drag:none;}
@@ -490,10 +497,22 @@ app.registerExtension({
 
         const container = $el("div.vip-container", [btnPrev, previewColl, browseBar, gridColl]);
 
+        // Natural height of the container. Nodes 2.0 mounts DOM widgets in a "flex flex-col *:flex-1"
+        // host that stretches the container to its row, so container.scrollHeight would return the
+        // stretched height: getHeight() would then add 12px on every fit() and the node would grow forever.
+        // Measure with the stretch turned off; in Nodes 2.0 (inside [data-node-id]) let the grid fill the extra space.
+        const contentHeight = () => {
+            container.classList.toggle("vip-fill", !!container.closest("[data-node-id]"));
+            container.classList.add("vip-measuring");
+            const h = container.scrollHeight;
+            container.classList.remove("vip-measuring");
+            return h;
+        };
+
         domWidget = node.addDOMWidget("image_picker_ui", "div", container, {
             getValue: () => uiStateValue,
             setValue: (v) => { uiStateValue = v; },
-            getHeight: () => container.scrollHeight + 12,
+            getHeight: () => contentHeight() + 12,
         });
 
         node.loadImages = async () => {
